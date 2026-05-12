@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>席替え</title>
+    <style>
+        :root { --primary: #007bff; --bg: #f4f7f6; }
+        body { font-family: sans-serif; background: var(--bg); text-align: center; padding: 20px; }
+        .controls { background: white; padding: 20px; border-radius: 10px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); display: inline-block; margin-bottom: 20px; }
+        .classroom { display: flex; flex-direction: column; align-items: center; gap: 20px; }
+        .teacher-desk { width: 200px; height: 50px; background: #8d6e63; color: white; line-height: 50px; border-radius: 5px; font-weight: bold; }
+        .seat-grid { display: grid; gap: 10px; margin-top: 20px; }
+        .seat { width: 80px; height: 80px; background: white; border: 2px solid #ddd; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: grab; transition: all 0.2s; position: relative; }
+        .seat.empty { background: #e0e0e0; border-style: dashed; color: #999; cursor: default; }
+        .seat.shuffling { animation: flash 0.1s infinite; }
+        @keyframes flash { 0% { background: white; } 50% { background: var(--primary); color: white; } 100% { background: white; } }
+        button { padding: 10px 20px; background: var(--primary); color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
+        button:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <h1>席替え</h1>
+    
+    <div class="controls">
+        縦: <input type="number" id="rows" value="5" style="width:40px"> × 
+        横: <input type="number" id="cols" value="6" style="width:40px"> | 
+        出席番号: <input type="number" id="startNo" value="1" style="width:40px"> ～ 
+        <input type="number" id="endNo" value="32" style="width:40px">
+        <button onclick="startShuffle()">ガチャ開始</button>
+    </div>
+
+    <div class="classroom">
+        <div class="teacher-desk">教卓</div>
+        <div id="grid" class="seat-grid"></div>
+    </div>
+
+    <script>
+        let currentSeats = [];
+
+        function startShuffle() {
+            const rows = parseInt(document.getElementById('rows').value);
+            const cols = parseInt(document.getElementById('cols').value);
+            const start = parseInt(document.getElementById('startNo').value);
+            const end = parseInt(document.getElementById('endNo').value);
+            const totalCells = rows * cols;
+            
+            // 出席番号リスト作成
+            let students = [];
+            for(let i = start; i <= end; i++) students.push(i);
+            
+            // シャッフルアニメーション（ガチャ風）
+            const grid = document.getElementById('grid');
+            grid.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+            
+            let count = 0;
+            const timer = setInterval(() => {
+                renderGrid(rows, cols, [...students].sort(() => Math.random() - 0.5), true);
+                if(count++ > 20) {
+                    clearInterval(timer);
+                    currentSeats = students.sort(() => Math.random() - 0.5);
+                    renderGrid(rows, cols, currentSeats, false);
+                }
+            }, 50);
+        }
+
+        function renderGrid(rows, cols, students, isShuffling) {
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            const totalCells = rows * cols;
+
+            for(let i = 0; i < totalCells; i++) {
+                const div = document.createElement('div');
+                div.className = 'seat' + (isShuffling ? ' shuffling' : '');
+                
+                if(i < students.length) {
+                    div.innerText = students[i];
+                    div.draggable = !isShuffling;
+                    div.dataset.index = i;
+                    // ドラッグ＆ドロップイベント
+                    div.ondragstart = e => e.dataTransfer.setData('text', e.target.dataset.index);
+                    div.ondragover = e => e.preventDefault();
+                    div.ondrop = e => {
+                        const fromIdx = e.dataTransfer.getData('text');
+                        const toIdx = e.target.dataset.index;
+                        [currentSeats[fromIdx], currentSeats[toIdx]] = [currentSeats[toIdx], currentSeats[fromIdx]];
+                        renderGrid(rows, cols, currentSeats, false);
+                    };
+                } else {
+                    div.className += ' empty';
+                    div.innerText = '空席';
+                }
+                grid.appendChild(div);
+            }
+        }
+    </script>
+</body>
+</html>
